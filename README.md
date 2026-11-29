@@ -1,6 +1,6 @@
-# SpatialAudioIntel
+# Spatial Audio Intel
 
-SpatialAudioIntel manages a macOS feature-flag override for native Spatial Audio and Dynamic Head Tracking on Intel Macs and Hackintosh systems. Device compatibility is still being collected. Apple officially lists Apple silicon for this feature.
+Spatial Audio Intel manages a macOS feature-flag override for native Spatial Audio and Dynamic Head Tracking on Intel Macs and Hackintosh systems. Device compatibility is still being collected. Apple officially lists Apple silicon for this feature.
 
 ## Confirmed configuration
 
