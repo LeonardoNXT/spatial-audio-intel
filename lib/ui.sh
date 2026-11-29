@@ -101,7 +101,7 @@ PLANET
         ui_center '      .      *      .' 21 "$ui_accent"
         ui_center '         .-"""-.       *' 24 "$ui_accent"
         ui_center '     _.-(   o   )-._' 20 "$ui_accent"
-        ui_center '    (____`-...-`____)' 21 "$ui_accent"
+        ui_center "    (____        ui_center -...-        ui_center ____)" 21 "$ui_accent"
         ui_center '        *       .' 17 "$ui_accent"
     fi
     if (( ui_width >= 71 )); then
@@ -160,12 +160,12 @@ ui_message() {
 }
 
 ui_progress() {
-    local done=$ui_done total=$ui_total width=$1 bar= count
+    local done=$ui_done total=$ui_total width=$1 bar='' count
     count="$done/$total"
     if (( width < 8 )); then printf '%s' "${count:0:width}"; return 0; fi
     local fill=$((width * done / total)) i
     for ((i=0; i<width; i++)); do
-        if (( i < fill )); then bar+=#; else bar+=-; fi
+        if (( i < fill )); then bar+='#'; else bar+=-; fi
     done
     printf '[%s] %s' "$bar" "$count"
 }

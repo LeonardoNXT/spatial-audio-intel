@@ -60,7 +60,8 @@ test_idempotent() {
     install_fixture
     /bin/cp "$plist" "$root/first"
     /bin/cp "$active/SHA256" "$root/manifest"
-    local inode=$(/usr/bin/stat -f %i "$plist")
+    local inode
+    inode=$(/usr/bin/stat -f %i "$plist")
     install_fixture
     /usr/bin/cmp "$root/first" "$plist"
     /usr/bin/cmp "$root/manifest" "$active/SHA256"
@@ -199,7 +200,8 @@ test_atomic() {
     old_plist
     /bin/cp "$plist" "$root/before"
     exec 7< "$plist"
-    local inode=$(/usr/bin/stat -f %i "$plist")
+    local inode
+    inode=$(/usr/bin/stat -f %i "$plist")
     install_fixture
     /bin/cat <&7 > "$root/open-generation"
     exec 7<&-

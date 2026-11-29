@@ -1,6 +1,6 @@
 #!/bin/bash
 set -euo pipefail
-source "$(CDPATH= cd -- "$(/usr/bin/dirname "$0")" && pwd -P)/lib/common.sh"
+source "$(CDPATH='' cd -- "$(/usr/bin/dirname "$0")" && pwd -P)/lib/common.sh"
 setup "$@"
 safe_paths
 if [[ $test_mode == 0 && $EUID != 0 && -d $state && ! -x $state ]]; then

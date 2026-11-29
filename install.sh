@@ -1,6 +1,6 @@
 #!/bin/bash
 set -euo pipefail
-script_dir="$(CDPATH= cd -- "$(/usr/bin/dirname "$0")" && pwd -P)"
+script_dir="$(CDPATH='' cd -- "$(/usr/bin/dirname "$0")" && pwd -P)"
 source "$script_dir/lib/common.sh"
 source "$script_dir/lib/ui.sh"
 IFS= read -r ui_version < "$script_dir/VERSION"

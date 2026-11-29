@@ -65,8 +65,9 @@ safe_paths() {
             local mode
             reject_acl "$dir"
             mode=$(/usr/bin/stat -f %Lp "$dir")
-            [[ $(/usr/bin/stat -f %u "$dir") == 0 ]] &&
-                (( (8#$mode & 022) == 0 )) || die "Unsafe ownership or permissions: $dir"
+            if [[ $(/usr/bin/stat -f %u "$dir") != 0 ]] || (( 8#$mode & 022 )); then
+                die "Unsafe ownership or permissions: $dir"
+            fi
         fi
     done
     [[ ! -L $plist && ( ! -e $plist || -f $plist ) ]] ||
@@ -74,8 +75,9 @@ safe_paths() {
     if [[ $test_mode == 0 && -f $plist ]]; then
         local mode
         mode=$(/usr/bin/stat -f %Lp "$plist")
-        [[ $(/usr/bin/stat -f %u "$plist") == 0 ]] &&
-            (( (8#$mode & 022) == 0 )) || die "Unsafe plist ownership or permissions."
+        if [[ $(/usr/bin/stat -f %u "$plist") != 0 ]] || (( 8#$mode & 022 )); then
+            die "Unsafe plist ownership or permissions."
+        fi
     fi
 }
 
@@ -108,8 +110,8 @@ begin_write() {
     trap 'write_exit "$?"' EXIT
     trap 'exit 130' INT
     trap 'exit 143' TERM
-    /bin/mkdir -p -m 755 "$domain"
-    /bin/mkdir -p -m 700 "$state"
+    (umask 022; /bin/mkdir -p "$domain")
+    (umask 077; /bin/mkdir -p "$state")
     safe_paths
     /bin/mkdir "$state/lock" 2>/dev/null ||
         die "Another operation is active, or a previous run left a lock: $state/lock"
@@ -126,7 +128,9 @@ dictionary_root() {
 }
 
 validate() {
-    lint "$1" && dictionary_root "$1" || die "Expected a valid dictionary plist: $1"
+    if ! lint "$1" || ! dictionary_root "$1"; then
+        die "Expected a valid dictionary plist: $1"
+    fi
     local type
     type=$(field_type "$key" "$1" || :)
     [[ -z $type || $type == dictionary ]] || die "$key has an unexpected type."
@@ -148,8 +152,9 @@ make_temp() { temp=$(/usr/bin/mktemp "$domain/.SpatialAudioIntel.XXXXXXXX"); }
 
 check_current() {
     if [[ -n $1 ]]; then
-        [[ ! -L $plist ]] && /usr/bin/cmp -s "$1" "$plist" ||
+        if [[ -L $plist ]] || ! /usr/bin/cmp -s "$1" "$plist"; then
             die "Plist changed during preparation. Retry after reviewing its current contents."
+        fi
     else
         [[ ! -e $plist && ! -L $plist ]] || die "Plist appeared during preparation."
     fi
@@ -184,8 +189,9 @@ verify_backup() {
         if [[ $test_mode == 0 ]]; then
             reject_acl "$active/$member"
             mode=$(/usr/bin/stat -f %Lp "$active/$member")
-            [[ $(/usr/bin/stat -f %u "$active/$member") == 0 ]] &&
-                (( (8#$mode & 022) == 0 )) || die "Unsafe backup file: $member."
+            if [[ $(/usr/bin/stat -f %u "$active/$member") != 0 ]] || (( 8#$mode & 022 )); then
+                die "Unsafe backup file: $member."
+            fi
         fi
     done
     # Hash only the three known files. An incomplete or modified manifest fails.
