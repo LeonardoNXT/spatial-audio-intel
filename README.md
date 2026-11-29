@@ -1,10 +1,10 @@
-# SpatialAudioIntel
+# Spatial Audio Intel
 
 [![CI](https://github.com/LeonardoNXT/spatial-audio-intel/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/LeonardoNXT/spatial-audio-intel/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Release](https://img.shields.io/github/v/release/LeonardoNXT/spatial-audio-intel)](https://github.com/LeonardoNXT/spatial-audio-intel/releases/latest)
 
-SpatialAudioIntel manages a macOS feature-flag override for native Spatial Audio and Dynamic Head Tracking on Intel Macs and Hackintosh systems. Device compatibility is still being collected. Apple officially lists Apple silicon for this feature.
+Spatial Audio Intel manages a macOS feature-flag override for native Spatial Audio and Dynamic Head Tracking on Intel Macs and Hackintosh systems. Device compatibility is still being collected. Apple officially lists Apple silicon for this feature.
 
 ## Confirmed configuration
 
