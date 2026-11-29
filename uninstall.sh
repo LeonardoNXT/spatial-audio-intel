@@ -1,8 +1,11 @@
 #!/bin/bash
 set -euo pipefail
-source "$(cd "$(/usr/bin/dirname "$0")" && pwd)/lib/common.sh"
+source "$(CDPATH= cd -- "$(/usr/bin/dirname "$0")" && pwd -P)/lib/common.sh"
 setup "$@"
 safe_paths
+if [[ $test_mode == 0 && $EUID != 0 && -d $state && ! -x $state ]]; then
+    die "Run the uninstaller with sudo to access the rollback record."
+fi
 if [[ ! -d $active ]]; then
     echo "No SpatialAudioIntel-managed installation."
     exit 0
@@ -29,6 +32,7 @@ if [[ $current == true ]]; then
             /bin/cp "$active/before.plist" "$temp"
             commit "$snapshot"
         else
+            safe_plist_metadata "$plist"
             check_current "$snapshot"
             /bin/rm "$plist"
         fi
@@ -45,6 +49,7 @@ if [[ $current == true ]]; then
         fi
         validate "$temp"
         if [[ $baseline == missing ]] && empty_dict "$temp"; then
+            safe_plist_metadata "$plist"
             check_current "$snapshot"
             /bin/rm "$plist"
         else

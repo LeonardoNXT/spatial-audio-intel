@@ -1,6 +1,6 @@
 #!/bin/bash
 set -euo pipefail
-script_dir="$(cd "$(/usr/bin/dirname "$0")" && pwd)"
+script_dir="$(CDPATH= cd -- "$(/usr/bin/dirname "$0")" && pwd -P)"
 source "$script_dir/lib/common.sh"
 source "$script_dir/lib/ui.sh"
 IFS= read -r ui_version < "$script_dir/VERSION"
@@ -37,7 +37,6 @@ setup "$@"
 finish_step
 start_spinner 'Checking permissions and writable paths'
 begin_write
-trap 'status=$?; ui_exit "$status"; cleanup' EXIT
 finish_step
 ui_message "macOS $macos ($arch)"
 

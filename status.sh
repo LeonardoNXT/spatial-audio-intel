@@ -1,6 +1,6 @@
 #!/bin/bash
 set -euo pipefail
-source "$(cd "$(/usr/bin/dirname "$0")" && pwd)/lib/common.sh"
+source "$(CDPATH= cd -- "$(/usr/bin/dirname "$0")" && pwd -P)/lib/common.sh"
 setup "$@"
 safe_paths
 printf 'macOS %s (%s)\n' "$macos" "$arch"
@@ -18,6 +18,11 @@ elif [[ -d $state && ! -x $state ]]; then
 fi
 if [[ $test_mode == 1 ]]; then
     echo "Runtime value: skipped in fixture mode"
+    exit 0
+fi
+
+if [[ $EUID == 0 ]]; then
+    echo "Runtime value: run status as your normal user to query it."
     exit 0
 fi
 

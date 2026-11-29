@@ -28,7 +28,7 @@ sudo ./uninstall.sh
 
 Reboot manually after installing or uninstalling to reload the system feature-flag cache. After installation, play supported content through the AirPods and check the Spatial Audio modes in Control Center. The installer uses macOS system tools and Bash 3.2. The optional runtime probe in `status.sh` uses Apple developer tools if already present. It reports the value visible to its own process. Playback and head tracking still depend on the selected route and content.
 
-The only plist value managed is `BluetoothFeatures/ForceSpatialAudioMacOSSupport.Enabled`. The installer preserves other keys, validates the replacement with `plutil` and renames it atomically within the destination directory. An already-enabled unmanaged value is left under its existing ownership. Managed installs keep the pre-install and installed plist with a SHA-256 manifest under `/Library/Preferences/FeatureFlags/.SpatialAudioIntel`. Uninstall verifies that record and restores the previous value while retaining unrelated edits. It refuses unexpected types or conflicting edits to the managed value. An empty file created by this project may be removed during rollback. Rollback archives remain available.
+The only plist value managed is `BluetoothFeatures/ForceSpatialAudioMacOSSupport.Enabled`. The installer preserves other keys, validates the replacement with `plutil` and renames it atomically within the destination directory. An already-enabled unmanaged value is left under its existing ownership. Managed installs keep the pre-install and installed plist with a SHA-256 manifest under `/Library/Preferences/FeatureFlags/.SpatialAudioIntel`. Uninstall verifies that record and restores the previous value while retaining unrelated edits. It refuses unexpected types, conflicting changes to the managed value, and plists with custom ACLs, extended attributes, or hard links. An empty file created by this project may be removed during rollback. Rollback archives remain available.
 
 The scripts make no changes to SIP, EFI, NVRAM, kexts or Apple binaries. They never reboot the machine.
 
@@ -38,18 +38,19 @@ The verified Hackintosh also used the separately maintained [BlueToolFixup-FixA2
 
 ## Reproduce the plist tests
 
-Run as your normal user on macOS against a temporary directory:
+Run the automated suite as your normal macOS user. All installation and rollback tests use temporary plist fixtures.
 
 ```sh
-fixture=$(mktemp -d)
-./install.sh --test-root "$fixture"
-./status.sh --test-root "$fixture"
-./uninstall.sh --test-root "$fixture"
+/bin/bash tests/run.sh
 ```
 
-## Credits
+## AI Usage Disclosure
 
-[Richy-Z’s prior research](https://gist.github.com/Richy-Z/b4b093010c26f198d034329528e0088a) documented the Intel Spatial Audio feature flag and its override. [Kyle-Ye’s feature-flag investigation](https://gist.github.com/Kyle-Ye/e16730b59a733af37083873339b0e7a0?permalink_comment_id=5095454) describes boot-time cache loading. This project packages a reversible installer and documents an independently tested configuration.
+The project maintainer defined the scope, supplied the test hardware, and manually verified Dolby Atmos, the native Spatial Audio controls, and audible Dynamic Head Tracking on the configuration listed above. OpenAI Codex assisted with the local macOS investigation, wrote and revised the shell tools and documentation, and ran the automated plist tests. Those tests verify installer and rollback behavior. The playback result comes from the maintainer's test and the corresponding runtime observations.
+
+[Richy-Z's earlier publication](https://gist.github.com/Richy-Z/b4b093010c26f198d034329528e0088a) documents this feature flag and its override. [Kyle-Ye's feature-flag investigation](https://gist.github.com/Kyle-Ye/e16730b59a733af37083873339b0e7a0?permalink_comment_id=5095454) describes boot-time cache loading. SpatialAudioIntel makes no claim of first discovery.
+
+The confirmed result applies to one Intel Hackintosh, one macOS build and one headphone configuration. Compatibility with other Intel systems, controllers, headsets, or macOS releases remains unverified. The feature flag and runtime query use private macOS interfaces that may change. SpatialAudioIntel does not generate or distribute EFI configurations, kexts, Apple binaries, or raw diagnostics.
 
 Report compatibility or bugs using the issue templates. Share only hardware models, OS build, sanitized status and brief observations. Omit serial numbers, device addresses, raw logs and binary files.
 

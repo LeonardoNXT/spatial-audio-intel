@@ -35,13 +35,35 @@ setup() {
     fi
 }
 
+reject_acl() {
+    local listing
+    listing=$(/bin/ls -lde "$1") || die "Could not check ACL: $1"
+    if printf '%s\n' "$listing" | /usr/bin/grep -Eq '^[[:space:]]*[0-9]+:'; then
+        die "Custom ACL detected: $1. Leaving it untouched."
+    fi
+}
+
+safe_plist_metadata() {
+    local attributes
+    reject_acl "$1"
+    attributes=$(/usr/bin/xattr "$1") || die "Could not check extended attributes: $1"
+    [[ -z $attributes ]] || die "Extended attributes detected: $1. Leaving it untouched."
+    [[ $(/usr/bin/stat -f %l "$1") == 1 ]] ||
+        die "Hard-linked plist detected: $1. Leaving it untouched."
+}
+
 safe_paths() {
     local dir
-    for dir in "$root" "$domain" "$state" "$active"; do
+    local directories=("$root" "$domain" "$state" "$active")
+    if [[ $test_mode == 0 ]]; then
+        directories=(/Library /Library/Preferences "${directories[@]}")
+    fi
+    for dir in "${directories[@]}"; do
         [[ ! -L $dir && ( ! -e $dir || -d $dir ) ]] ||
             die "Unexpected directory or symlink: $dir"
         if [[ $test_mode == 0 && -e $dir ]]; then
             local mode
+            reject_acl "$dir"
             mode=$(/usr/bin/stat -f %Lp "$dir")
             [[ $(/usr/bin/stat -f %u "$dir") == 0 ]] &&
                 (( (8#$mode & 022) == 0 )) || die "Unsafe ownership or permissions: $dir"
@@ -68,20 +90,30 @@ cleanup() {
     return 0
 }
 
+write_exit() {
+    local status=$1
+    if declare -F ui_exit >/dev/null; then ui_exit "$status"; fi
+    cleanup
+    return "$status"
+}
+
 begin_write() {
-    [[ $test_mode == 1 || ( $EUID == 0 && $arch == x86_64 ) ]] ||
-        die "Run with sudo on Intel macOS."
+    if [[ $test_mode == 0 ]]; then
+        [[ $arch == x86_64 ]] || die "Unsupported architecture: $arch. Intel macOS is required."
+        [[ $EUID == 0 ]] || die "Run the installer or uninstaller with sudo."
+    fi
     [[ ${macos%%.*} -ge 12 ]] || die "Requires macOS 12 or later."
     safe_paths
+    if [[ -f $plist ]]; then safe_plist_metadata "$plist"; fi
+    trap 'write_exit "$?"' EXIT
+    trap 'exit 130' INT
+    trap 'exit 143' TERM
     /bin/mkdir -p -m 755 "$domain"
     /bin/mkdir -p -m 700 "$state"
     safe_paths
     /bin/mkdir "$state/lock" 2>/dev/null ||
         die "Another operation is active, or a previous run left a lock: $state/lock"
     lock="$state/lock"
-    trap cleanup EXIT
-    trap 'exit 130' INT
-    trap 'exit 143' TERM
 }
 
 lint() { /usr/bin/plutil -lint -s "$1"; }
@@ -90,7 +122,7 @@ raw() { /usr/bin/plutil -extract "$1" raw -expect bool -o - "$2" 2>/dev/null; }
 
 dictionary_root() {
     /usr/bin/plutil -convert xml1 -o - "$1" |
-        /usr/bin/awk '/^<dict([ >\/])/{found=1; exit} END{exit !found}'
+        /usr/bin/awk '/^<dict([ >\/])/{found=1} END{exit !found}'
 }
 
 validate() {
@@ -125,7 +157,10 @@ check_current() {
 
 commit() {
     validate "$temp"
+    local staged
+    staged=$(/usr/bin/shasum -a 256 < "$temp")
     if [[ -f $plist ]]; then
+        safe_plist_metadata "$plist"
         if [[ $test_mode == 0 ]]; then
             /usr/sbin/chown "$(/usr/bin/stat -f '%u:%g' "$plist")" "$temp"
         fi
@@ -135,12 +170,27 @@ commit() {
         /bin/chmod 0644 "$temp"
     fi
     check_current "$1"
-    /bin/mv -f "$temp" "$plist"
+    /bin/mv -fh "$temp" "$plist"
     temp=
-    lint "$plist"
+    lint "$plist" && [[ $(/usr/bin/shasum -a 256 < "$plist") == "$staged" ]] ||
+        die "Installed plist failed integrity validation. Rollback data was retained."
 }
 
 verify_backup() {
-    (cd "$active" && /usr/bin/shasum -a 256 -c SHA256 >/dev/null) ||
+    local member expected mode
+    for member in baseline before.plist after.plist SHA256; do
+        [[ -f $active/$member && ! -L $active/$member ]] ||
+            die "Backup verification failed: invalid $member."
+        if [[ $test_mode == 0 ]]; then
+            reject_acl "$active/$member"
+            mode=$(/usr/bin/stat -f %Lp "$active/$member")
+            [[ $(/usr/bin/stat -f %u "$active/$member") == 0 ]] &&
+                (( (8#$mode & 022) == 0 )) || die "Unsafe backup file: $member."
+        fi
+    done
+    # Hash only the three known files. An incomplete or modified manifest fails.
+    expected=$(cd "$active" && /usr/bin/shasum -a 256 baseline before.plist after.plist) ||
+        die "Backup verification failed."
+    printf '%s\n' "$expected" | /usr/bin/cmp -s - "$active/SHA256" ||
         die "Backup verification failed."
 }
