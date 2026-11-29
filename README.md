@@ -50,7 +50,7 @@ Run the automated suite as your normal macOS user. All installation and rollback
 
 ## AI Usage Disclosure
 
-The project maintainer defined the scope, supplied the test hardware, and manually verified Dolby Atmos, the native Spatial Audio controls, and audible Dynamic Head Tracking on the configuration listed above. OpenAI Codex assisted with the local macOS investigation, wrote and revised the shell tools and documentation, and ran the automated plist tests. Those tests verify installer and rollback behavior. The playback result comes from the maintainer's test and the corresponding runtime observations.
+The project maintainer defined the scope, supplied the test hardware, and manually verified Dolby Atmos, the native Spatial Audio controls, and audible Dynamic Head Tracking on the configuration listed above. OpenAI Codex assisted with the local macOS investigation,revised the shell tools and documentation, and ran the automated plist tests.
 
 [Richy-Z's earlier publication](https://gist.github.com/Richy-Z/b4b093010c26f198d034329528e0088a) documents this feature flag and its override. [Kyle-Ye's feature-flag investigation](https://gist.github.com/Kyle-Ye/e16730b59a733af37083873339b0e7a0?permalink_comment_id=5095454) describes boot-time cache loading. SpatialAudioIntel makes no claim of first discovery.
 
