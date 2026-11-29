@@ -1,0 +1,8 @@
+.DS_Store
+*.swp
+*.ips
+*.log
+*.plist
+*.zip
+/build/
+/tmp/

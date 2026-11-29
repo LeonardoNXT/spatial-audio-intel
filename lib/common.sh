@@ -1,0 +1,146 @@
+# Shared by the three entry points. Requires macOS Bash 3.2.
+key=ForceSpatialAudioMacOSSupport
+enabled="$key.Enabled"
+root=/Library/Preferences/FeatureFlags
+test_mode=0
+temp=
+journal=
+snapshot=
+lock=
+
+die() { printf '%s\n' "$*" >&2; exit 1; }
+
+setup() {
+    if [[ $# == 2 && $1 == --test-root ]]; then
+        [[ $EUID != 0 && -d $2 && ! -L $2 && $2 == /* ]] ||
+            die "Test mode requires an existing absolute directory and a non-root user."
+        root=$(cd -P "$2" && pwd)
+        [[ -O $root ]] || die "Test directory must belong to the current user."
+        case "$root" in /Library|/Library/*|/System|/System/*|/private/var/db|/private/var/db/*)
+            die "Use a temporary fixture directory." ;;
+        esac
+        test_mode=1
+    elif [[ $# != 0 ]]; then
+        die "Usage: $0 [--test-root /absolute/fixture]"
+    fi
+    domain="$root/Domain"
+    plist="$domain/BluetoothFeatures.plist"
+    state="$root/.SpatialAudioIntel"
+    active="$state/active"
+    [[ $(/usr/bin/uname -s) == Darwin ]] || die "macOS required."
+    macos=$(/usr/bin/sw_vers -productVersion)
+    arch=$(/usr/bin/uname -m)
+    if [[ $(/usr/sbin/sysctl -in hw.optional.arm64 2>/dev/null || :) == 1 ]]; then
+        arch=arm64
+    fi
+}
+
+safe_paths() {
+    local dir
+    for dir in "$root" "$domain" "$state" "$active"; do
+        [[ ! -L $dir && ( ! -e $dir || -d $dir ) ]] ||
+            die "Unexpected directory or symlink: $dir"
+        if [[ $test_mode == 0 && -e $dir ]]; then
+            local mode
+            mode=$(/usr/bin/stat -f %Lp "$dir")
+            [[ $(/usr/bin/stat -f %u "$dir") == 0 ]] &&
+                (( (8#$mode & 022) == 0 )) || die "Unsafe ownership or permissions: $dir"
+        fi
+    done
+    [[ ! -L $plist && ( ! -e $plist || -f $plist ) ]] ||
+        die "Expected a regular, non-symlink plist."
+    if [[ $test_mode == 0 && -f $plist ]]; then
+        local mode
+        mode=$(/usr/bin/stat -f %Lp "$plist")
+        [[ $(/usr/bin/stat -f %u "$plist") == 0 ]] &&
+            (( (8#$mode & 022) == 0 )) || die "Unsafe plist ownership or permissions."
+    fi
+}
+
+cleanup() {
+    [[ -z $temp ]] || /bin/rm -f "$temp"
+    [[ -z $snapshot ]] || /bin/rm -f "$snapshot"
+    if [[ -n $journal ]]; then
+        /bin/rm -f "$journal/before.plist" "$journal/after.plist" "$journal/baseline" "$journal/SHA256"
+        /bin/rmdir "$journal"
+    fi
+    [[ -z $lock ]] || /bin/rmdir "$lock"
+    return 0
+}
+
+begin_write() {
+    [[ $test_mode == 1 || ( $EUID == 0 && $arch == x86_64 ) ]] ||
+        die "Run with sudo on Intel macOS."
+    [[ ${macos%%.*} -ge 12 ]] || die "Requires macOS 12 or later."
+    safe_paths
+    /bin/mkdir -p -m 755 "$domain"
+    /bin/mkdir -p -m 700 "$state"
+    safe_paths
+    /bin/mkdir "$state/lock" 2>/dev/null ||
+        die "Another operation is active, or a previous run left a lock: $state/lock"
+    lock="$state/lock"
+    trap cleanup EXIT
+    trap 'exit 130' INT
+    trap 'exit 143' TERM
+}
+
+lint() { /usr/bin/plutil -lint -s "$1"; }
+field_type() { /usr/bin/plutil -type "$1" "$2" 2>/dev/null; }
+raw() { /usr/bin/plutil -extract "$1" raw -expect bool -o - "$2" 2>/dev/null; }
+
+dictionary_root() {
+    /usr/bin/plutil -convert xml1 -o - "$1" |
+        /usr/bin/awk '/^<dict([ >\/])/{found=1; exit} END{exit !found}'
+}
+
+validate() {
+    lint "$1" && dictionary_root "$1" || die "Expected a valid dictionary plist: $1"
+    local type
+    type=$(field_type "$key" "$1" || :)
+    [[ -z $type || $type == dictionary ]] || die "$key has an unexpected type."
+    type=$(field_type "$enabled" "$1" || :)
+    [[ -z $type || $type == bool ]] || die "$enabled has an unexpected type."
+}
+
+empty_dict() {
+    /usr/bin/plutil -convert xml1 -o - "$1" |
+        /usr/bin/awk '/<key>/{found=1} END{exit found}'
+}
+
+empty_flag() {
+    /usr/bin/plutil -extract "$key" xml1 -o - "$1" |
+        /usr/bin/awk '/<key>/{found=1} END{exit found}'
+}
+
+make_temp() { temp=$(/usr/bin/mktemp "$domain/.SpatialAudioIntel.XXXXXXXX"); }
+
+check_current() {
+    if [[ -n $1 ]]; then
+        [[ ! -L $plist ]] && /usr/bin/cmp -s "$1" "$plist" ||
+            die "Plist changed during preparation. Retry after reviewing its current contents."
+    else
+        [[ ! -e $plist && ! -L $plist ]] || die "Plist appeared during preparation."
+    fi
+}
+
+commit() {
+    validate "$temp"
+    if [[ -f $plist ]]; then
+        if [[ $test_mode == 0 ]]; then
+            /usr/sbin/chown "$(/usr/bin/stat -f '%u:%g' "$plist")" "$temp"
+        fi
+        /bin/chmod "$(/usr/bin/stat -f %Lp "$plist")" "$temp"
+    else
+        [[ $test_mode == 1 ]] || /usr/sbin/chown root:wheel "$temp"
+        /bin/chmod 0644 "$temp"
+    fi
+    check_current "$1"
+    /bin/mv -f "$temp" "$plist"
+    temp=
+    lint "$plist"
+}
+
+verify_backup() {
+    (cd "$active" && /usr/bin/shasum -a 256 -c SHA256 >/dev/null) ||
+        die "Backup verification failed."
+}
